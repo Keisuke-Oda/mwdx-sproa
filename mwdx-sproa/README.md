@@ -4,7 +4,7 @@
 
 ## 合成IQで再現する
 
-Python 3.10以降とNumPyを使います。リポジトリのルートで実行してください。
+Python 3.10以降とNumPyを使います。この README と `sproa.py` のある `mwdx-sproa/` ディレクトリで実行してください。
 
 ```sh
 python -m pip install "numpy>=1.26"
