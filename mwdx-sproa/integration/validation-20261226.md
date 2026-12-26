@@ -49,3 +49,20 @@ executed successfully. Four core unit tests passed. Remote analysis-settings par
 was exercised with mocked capture dependencies (no live capture); HTML field checks
 and JavaScript syntax check passed. Browser interaction was not tested because the
 local Chromium executable was unavailable. No production restart or deployment.
+
+## Claude independent review and interpretation revision (2026-12-26)
+Claude independently reproduced 630 kHz precision counts 17/41/58/67 of 116
+windows (orders 7/9/11/12), and found 0/116 for six control pairs. Core legacy
+outputs matched in 400/400 random trials. In 594 kHz the source frequency varied
+(median 11.8, max 51 mHz/min), and the dominant pole can switch under a stationary
+multi-pole fit. A single drifting/fading source can produce multiple stable
+estimated components; agreement is not source identification.
+
+The revised draft marks possible splitting within 30 mHz of a >=2x stronger
+midpoint residue in the same order/window. This provisional amplitude ratio
+is not a validated discriminator, and the warning does not reject poles or
+change numerical estimation. Unit tests include a deterministic single-source
+chirp and distance/amplitude/order checks. CSV retains all fitted poles and
+includes the flag in precision mode only. Still pending: real browser interaction,
+VPS concurrent-load checks, SVD sharing, and direct real-IQ evaluation of the
+warning including false positives/negatives. No production deployment.

@@ -82,16 +82,17 @@
  }
  
  function residualFor(row, order) {
-@@ -268,6 +300,8 @@
+@@ -268,6 +300,9 @@
  
  function renderResults() {
    const settings = report.settings;
 +  get("candidate-view").value = "all";
++  get("precision-warning").hidden = settings.mode !== "precision";
 +  get("candidate-view-field").hidden = settings.mode !== "precision" || !settings.orders?.includes(",");
    availableOrders = settings.orders?.split(",").map(Number) ?? [settings.order];
    const previous = orderView.value;
    orderView.replaceChildren(...availableOrders.map((order) => new Option(`次数 ${order} / Order ${order}`, order)));
-@@ -335,6 +369,7 @@
+@@ -335,6 +370,7 @@
    const count = chartPanels.reduce((sum, panel) => sum + panel.poles.length, 0);
    const settings = report.settings;
    get("summary").textContent = `${settings.target_khz} kHz ／ 推定極あり ${estimated} / ${report.rows.length} 窓 ／ 表示 ${count} 極 ／ 偏差は未校正 / ${settings.target_khz} kHz / ${estimated} of ${report.rows.length} windows with estimates / ${count} poles displayed / uncalibrated offsets`;
@@ -99,7 +100,7 @@
    if (remote) {
      get("summary").textContent += ` ／ ${settings.receiver_type} ／ ${settings.duration_s} 秒 ／ AGC OFF / ${settings.receiver_type} / ${settings.duration_s} s / AGC off`;
      if (settings.adc_overflow_packets) {
-@@ -375,7 +410,7 @@
+@@ -375,7 +411,7 @@
      for (const order of selected) {
        const poles = polesFor(window, order);
        const fit = residualFor(window, order);
@@ -108,7 +109,16 @@
        for (const pole of poles.length ? poles : [null]) {
          const row = body.insertRow();
          const values = [
-@@ -456,11 +491,14 @@
+@@ -383,7 +419,7 @@
+           pole?.residue_abs.toPrecision(5), pole?.phase_deg.toFixed(2), (pole?.fit_residual ?? fit)?.toPrecision(4),
+         ];
+         if (showOrder) values.push(order);
+-        values.push(status);
++        values.push(pole?.possible_split ? status + " ／ 分裂の可能性 / Possible splitting" : status);
+         for (const value of values) row.insertCell().textContent = value ?? "—";
+         if (window.center_utc) row.cells[0].title = window.center_utc;
+       }
+@@ -456,11 +492,14 @@
  
    switch (order) {
      case 2:
@@ -125,7 +135,7 @@
        ctx.moveTo(cx, cy - direction * r);
        ctx.lineTo(cx + r, cy + direction * r);
        ctx.lineTo(cx - r, cy + direction * r);
-@@ -468,6 +506,7 @@
+@@ -468,6 +507,7 @@
        break;
      }
      case 4:
@@ -133,7 +143,7 @@
        ctx.moveTo(cx, cy - r);
        ctx.lineTo(cx + r, cy);
        ctx.lineTo(cx, cy + r);
-@@ -491,7 +530,7 @@
+@@ -491,7 +531,7 @@
        break;
    }
  
@@ -142,7 +152,24 @@
      ctx.lineWidth = 1.5;
      ctx.stroke();
      ctx.lineWidth = 1;
-@@ -580,6 +619,7 @@
+@@ -549,6 +589,16 @@
+           offsets.ctx.globalAlpha = Number.isFinite(pole.ga) ? Math.max(0.25, Math.min(1, 0.25 + 0.75 * pole.ga)) : 1;
+           drawPoint(offsets, pole.time, pole.offset_mhz, orderColors[panel.order - 1], 3.5, panel.order);
+           offsets.ctx.globalAlpha = 1;
++          if (pole.possible_split) {
++            const {ctx, x, y} = offsets;
++            ctx.save();
++            ctx.strokeStyle = "#c46c16";
++            ctx.lineWidth = 1.5;
++            ctx.beginPath();
++            ctx.arc(x(pole.time), y(pole.offset_mhz), 6, 0, 2 * Math.PI);
++            ctx.stroke();
++            ctx.restore();
++          }
+         }
+       }
+     }
+@@ -580,6 +630,7 @@
  
  residualUnit.addEventListener("change", draw);
  orderView.addEventListener("change", renderOrderView);
@@ -150,15 +177,15 @@
  offsetView.addEventListener("change", draw);
  levelBand.addEventListener("change", draw);
  window.addEventListener("resize", draw);
-@@ -595,6 +635,7 @@
+@@ -595,6 +646,7 @@
      ["offset_mhz", "carrier_rssi_dbfs", "sigma_s_inv", "z_real", "z_imag", "residue_real",
       "residue_imag", "residue_abs", "ga", "phase_deg"];
    if (!levelsOnly && (report.settings.receiver_type || availableOrders.length > 1)) poleFields.push("model_order", "fit_residual");
-+  if (!levelsOnly && report.settings.mode === "precision") poleFields.push("candidate_support", "candidate_continuity");
++  if (!levelsOnly && report.settings.mode === "precision") poleFields.push("candidate_support", "candidate_continuity", "possible_split");
    const residualHeaders = availableOrders.map((order) => `fit_residual_order_${order}`);
    const csv = [["window", "center_s", "center_utc", "relative_residual", "status", ...poleFields,
      ...levelHeaders, ...residualHeaders, "relative_residual_db", ...residualHeaders.map(h => h + "_db"), ...settings]];
-@@ -668,8 +709,9 @@
+@@ -668,8 +720,9 @@
      const {receivers, capture_max_seconds: maximum} = await response.json();
      if (Number.isInteger(maximum) && maximum >= 15 && maximum <= 600) {
        const duration = remoteForm.elements.duration;
@@ -170,7 +197,7 @@
      }
      receiverCatalog = receivers;
      receiverSelect.replaceChildren(new Option("受信機を選択 / Select receiver", ""));
-@@ -727,6 +769,7 @@
+@@ -727,6 +780,7 @@
    pc125: {target: 558, center: 558, low: -1500, high: 1500, window: 30, step: 60, series: "pc"},
  };
  let previousTarget = 594;
@@ -178,7 +205,7 @@
  function showOrderField() {
    get("remote-order-field").hidden = remoteForm.elements.series.value !== "single";
  }
-@@ -735,9 +778,17 @@
+@@ -735,9 +789,17 @@
    const preset = presets[event.target.value];
    for (const [key, value] of Object.entries(preset)) remoteForm.elements[key].value = value;
    previousTarget = preset.target;
@@ -196,7 +223,7 @@
  remoteForm.elements.target.addEventListener("change", (event) => {
    const target = event.target.valueAsNumber;
    const center = remoteForm.elements.center;
-@@ -855,12 +906,13 @@
+@@ -855,12 +917,13 @@
    for (const field of remoteForm.elements) {
      if (field !== remoteCancel) field.disabled = Boolean(job);
    }
@@ -211,7 +238,7 @@
  
  function saveCapture(job) {
    try {
-@@ -1036,8 +1088,9 @@
+@@ -1036,8 +1099,9 @@
  remoteReanalyze.addEventListener("click", () => {
    if (analysisInProgress || !remoteRecording) return;
    const query = new URLSearchParams({recording: remoteRecording.id});
@@ -222,7 +249,7 @@
      if (!field.reportValidity()) return;
      query.set(name, field.value);
    }
-@@ -1052,6 +1105,7 @@
+@@ -1052,6 +1116,7 @@
      }
    }
    previousTarget = remoteForm.elements.target.valueAsNumber;

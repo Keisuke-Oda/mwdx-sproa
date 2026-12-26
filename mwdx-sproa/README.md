@@ -65,3 +65,17 @@ python -m unittest discover -s tests
 See [validation summary](integration/validation-20261226.md) and
 [server integration notes](integration/README.md). Production deployment is not
 part of this branch and requires independent review and regression approval.
+
+### Interpretation safeguard / 推定成分の解釈
+
+Claude independent review (2026-12-26, e0d0a6d) reproduced the numerical
+results, but showed that a single time-varying or fading source can generate
+several stable estimated components even after cross-order and adjacent-window
+agreement. Never label them station candidates. The opt-in integration flags
+possible splitting when a pole lies within 30 mHz of a pole with at least twice
+its midpoint residue amplitude in the same window and order (a provisional
+6 dB amplitude-ratio warning). No pole is removed; unflagged poles are not proof
+of distinct sources. The 30 mHz guideline is Claude's; the ratio is an unvalidated
+engineering choice. See [local stationarity and identifiability](https://research.sproa.jp/academic/local-stationarity.html).
+Long-term spacing/independent appearance, calibrated multi-site observations or
+other independent evidence are needed for physical identification.

@@ -4,7 +4,7 @@
  
  from iq_levels import BANDWIDTHS_HZ, carrier_power_dbfs, level_segment_seconds, window_levels
  from sproa import matrix_pencil
-+from precision import choose_rows, fit_precision, narrow_5hz, stable_candidates, adjacent_candidates
++from precision import choose_rows, fit_precision, narrow_5hz, stable_candidates, adjacent_candidates, possible_split_flags, SPLIT_DISTANCE_MHZ, SPLIT_AMPLITUDE_RATIO
  
  MAX_BYTES = 1024**3
  MAX_SECONDS = 75 * 60
@@ -54,10 +54,12 @@
              narrow = resample_poly(intermediate, 1, 10)
          else:
              narrow = resample_poly(intermediate, 1, 2, window=lowpass)
-@@ -141,6 +151,17 @@
+@@ -139,6 +149,17 @@
+         crop = (start - before) * analysis_rate // rate
+         reduced[first_bin:last_bin] = narrow[crop:crop + last_bin - first_bin]
      return reduced
- 
- 
++
++
 +def raw_dc(recording, pos, frames, check_cancelled):
 +    """One global offset in receiver baseband, before mixing; opt-in only."""
 +    recording.seek(pos)
@@ -67,11 +69,9 @@
 +        block = np.frombuffer(recording.read(4*min(262144,frames-start)), dtype="<i2").reshape(-1,2)
 +        sums += block.sum(axis=0, dtype=np.int64)
 +    return complex(*sums) / (frames*32768)
-+
-+
+ 
+ 
  def analyze(recording, size, query, *, remote=False, band_limits=None, check_cancelled=lambda: None):
-     check_cancelled()
-     recording.seek(0)
 @@ -157,14 +178,26 @@
              start_utc + timedelta(seconds=info["duration_s"])
      except (KeyError, ValueError, OverflowError):
@@ -106,18 +106,18 @@
      if abs(shift) + 5 >= rate / 2:
          raise ValueError("対象周波数が収録帯域の外、または帯域端に近すぎます。")
 -    analysis_rate = SHORT_WINDOW_RATE if window <= 5 else ANALYSIS_RATE
--    narrow = channelize(recording, pos, info["frames"], rate, shift, analysis_rate=analysis_rate,
--                        check_cancelled=check_cancelled)
 +    analysis_rate = 5 if precise else (SHORT_WINDOW_RATE if window <= 5 else ANALYSIS_RATE)
 +    guard = analysis_guard(query)
-     bins = window * analysis_rate
--    pencil_rows = min(64, bins // 2)
++    bins = window * analysis_rate
 +    pencil_rows = choose_rows(bins, max(orders), manual) if precise else min(64, bins // 2)
 +    offsets = range(guard, (info["frames"] - window * rate) // rate - guard + 1, step)
 +    if not offsets or (precise and len(offsets)*len(orders)>1800):
 +        raise ValueError("Window/guard duration or precision computation budget exceeded.")
 +    dc_offset = raw_dc(recording, pos, info["frames"], check_cancelled) if dc == "on" else 0j
-+    narrow = channelize(recording, pos, info["frames"], rate, shift, analysis_rate=analysis_rate,
+     narrow = channelize(recording, pos, info["frames"], rate, shift, analysis_rate=analysis_rate,
+-                        check_cancelled=check_cancelled)
+-    bins = window * analysis_rate
+-    pencil_rows = min(64, bins // 2)
 +                        check_cancelled=check_cancelled, dc_offset=dc_offset)
      midpoint_times = (np.arange(bins) - (bins - 1) / 2) / analysis_rate
 -    offsets = range(GUARD_SECONDS, (info["frames"] - window * rate) // rate - GUARD_SECONDS + 1, step)
@@ -146,7 +146,7 @@
              row["fit_residuals"][str(model_order)] = result.relative_residual
              if row["residual"] is None:
                  row.update(status="帯域内に推定極なし", residual=result.relative_residual)
-@@ -213,15 +252,28 @@
+@@ -213,15 +252,29 @@
                      "residue_abs": float(abs(residue)), "ga": float(result.ga[k]),
                      "phase_deg": float(np.angle(residue, deg=True)),
                  })
@@ -160,7 +160,8 @@
 +            previous = candidate_windows[i-1] if i else []
 +            following = candidate_windows[i+1] if i+1<len(rows) else []
 +            good = adjacent_candidates(c,previous,following)
-+            for pole in row["poles"]:
++            for pole, split in zip(row["poles"], possible_split_flags(row["poles"], default_order=order), strict=True):
++                pole["possible_split"] = split
 +                hits = [p for p in c if abs(p.frequency_hz-pole["offset_mhz"]/1000)<=.005]
 +                pole["candidate_support"] = max((p.support for p in hits), default=0.0)
 +                pole["candidate_continuity"] = any(p in good for p in hits)
@@ -172,7 +173,7 @@
          "sample_rate_hz": rate, "analysis_rate_hz": analysis_rate,
 -        "guard_seconds_each": GUARD_SECONDS, "analysis_duration_s": info["duration_s"] - 2 * GUARD_SECONDS,
 +        "guard_seconds_each": guard, "analysis_duration_s": info["duration_s"] - 2 * guard,
-+        **({"mode": mode, "pencil_rows": pencil_rows, "dc_remove": dc, "candidate_status": "experimental"} if precise else {}),
++        **({"mode": mode, "pencil_rows": pencil_rows, "dc_remove": dc, "candidate_status": "experimental", "split_distance_mhz": SPLIT_DISTANCE_MHZ, "split_amplitude_ratio": SPLIT_AMPLITUDE_RATIO} if precise else {}),
          "level_bandwidths_hz": BANDWIDTHS_HZ, "psd_bin_hz": 1 / level_segment_seconds(window), "level_unit": "dBFS",
      }}
  

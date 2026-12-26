@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 from sproa import matrix_pencil
-from precision import choose_rows, fit_precision, consensus, stable_candidates, StablePole, adjacent_candidates
+from precision import choose_rows, fit_precision, consensus, stable_candidates, StablePole, adjacent_candidates, possible_split_flags
 class TestPrecision(unittest.TestCase):
     def test_bounds(self):
         self.assertEqual(choose_rows(600,12),200)
@@ -33,4 +33,25 @@ class TestPrecision(unittest.TestCase):
         self.assertAlmostEqual(c[0].support,4/7)
         self.assertEqual(adjacent_candidates(c,[],[]),[])
         self.assertEqual(adjacent_candidates(c,c,[]),c)
+    def test_split_warning(self):
+        poles = [{"offset_mhz": f, "residue_abs": a, "model_order": o}
+                 for f, a, o in [(0, 1, 7), (20, .4, 7), (-61, .1, 7),
+                                  (10, .1, 8), (-10, .8, 7)]]
+        self.assertEqual(possible_split_flags(poles, default_order=7),
+                         [False, True, False, False, False])
+    def test_single_chirp_can_split(self):
+        # One source with 20 mHz/min linear drift, not three sources.
+        fs = 5
+        t = (np.arange(300)-149.5)/fs
+        noise = .01*(np.random.default_rng(31).normal(size=300) +
+                     1j*np.random.default_rng(32).normal(size=300))
+        y = np.exp(2j*np.pi*(.1*t+.5*.02/60*t*t)) + noise
+        fits = {o: fit_precision(y, fs, o) for o in range(6,13)}
+        components = stable_candidates(y, fs, fits)
+        near = [p for p in components if abs(p.frequency_hz-.1) < .03]
+        self.assertGreaterEqual(len(near), 2)
+        poles = [{"offset_mhz":1000*p.frequency_hz, "residue_abs":p.median_amplitude}
+                 for p in near]
+        self.assertTrue(any(possible_split_flags(poles, default_order=7)))
 if __name__=='__main__':unittest.main()
+
