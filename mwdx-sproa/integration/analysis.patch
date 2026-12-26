@@ -4,7 +4,7 @@
  
  from iq_levels import BANDWIDTHS_HZ, carrier_power_dbfs, level_segment_seconds, window_levels
  from sproa import matrix_pencil
-+from precision import choose_rows, fit_precision, narrow_5hz, stable_candidates, adjacent_candidates, possible_split_flags, SPLIT_DISTANCE_MHZ, SPLIT_AMPLITUDE_RATIO
++from precision import choose_rows, fit_precision, narrow_5hz, stable_candidates, adjacent_candidates, possible_split_flags, SPLIT_DISTANCE_MHZ
  
  MAX_BYTES = 1024**3
  MAX_SECONDS = 75 * 60
@@ -173,7 +173,7 @@
          "sample_rate_hz": rate, "analysis_rate_hz": analysis_rate,
 -        "guard_seconds_each": GUARD_SECONDS, "analysis_duration_s": info["duration_s"] - 2 * GUARD_SECONDS,
 +        "guard_seconds_each": guard, "analysis_duration_s": info["duration_s"] - 2 * guard,
-+        **({"mode": mode, "pencil_rows": pencil_rows, "dc_remove": dc, "candidate_status": "experimental", "split_distance_mhz": SPLIT_DISTANCE_MHZ, "split_amplitude_ratio": SPLIT_AMPLITUDE_RATIO} if precise else {}),
++        **({"mode": mode, "pencil_rows": pencil_rows, "dc_remove": dc, "candidate_status": "experimental", "split_distance_mhz": SPLIT_DISTANCE_MHZ} if precise else {}),
          "level_bandwidths_hz": BANDWIDTHS_HZ, "psd_bin_hz": 1 / level_segment_seconds(window), "level_unit": "dBFS",
      }}
  

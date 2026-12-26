@@ -95,24 +95,22 @@ def adjacent_candidates(current, previous, following, *, tolerance_hz=0.005):
 
 
 # Provisional warning only: never changes or removes estimated poles.
-SPLIT_DISTANCE_MHZ = 30.0
-SPLIT_AMPLITUDE_RATIO = 0.5
+SPLIT_DISTANCE_MHZ = 40.0
 
 def possible_split_flags(poles, *, default_order):
-    """Flag weaker nearby poles in the same window and model order.
+    """Flag both poles of each nearby pair in the same window and model order.
 
+    Amplitude is deliberately ignored: one slowly drifting source can split
+    into similarly strong poles. Distinct poles at identical offsets also flag.
     A positive flag is not proof of splitting; a negative flag does not prove
-    independent sources. The amplitude ratio is based on midpoint residues.
+    independent sources. The 40 mHz distance is a provisional warning threshold.
     """
-    flags = []
-    for pole in poles:
-        f, a = pole["offset_mhz"], pole["residue_abs"]
-        order = pole.get("model_order", default_order)
-        flags.append(any(
-            other.get("model_order", default_order) == order
-            and 0 < abs(other["offset_mhz"] - f) <= SPLIT_DISTANCE_MHZ
-            and other["residue_abs"] > 0
-            and a <= SPLIT_AMPLITUDE_RATIO * other["residue_abs"]
-            for other in poles
-        ))
-    return flags
+    return [
+        any(
+            i != j
+            and other.get("model_order", default_order) == pole.get("model_order", default_order)
+            and abs(other["offset_mhz"] - pole["offset_mhz"]) <= SPLIT_DISTANCE_MHZ
+            for j, other in enumerate(poles)
+        )
+        for i, pole in enumerate(poles)
+    ]

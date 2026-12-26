@@ -72,10 +72,13 @@ Claude independent review (2026-12-26, e0d0a6d) reproduced the numerical
 results, but showed that a single time-varying or fading source can generate
 several stable estimated components even after cross-order and adjacent-window
 agreement. Never label them station candidates. The opt-in integration flags
-possible splitting when a pole lies within 30 mHz of a pole with at least twice
-its midpoint residue amplitude in the same window and order (a provisional
-6 dB amplitude-ratio warning). No pole is removed; unflagged poles are not proof
-of distinct sources. The 30 mHz guideline is Claude's; the ratio is an unvalidated
-engineering choice. See [local stationarity and identifiability](https://research.sproa.jp/academic/local-stationarity.html).
+possible splitting when two distinct estimated poles lie within 40 mHz in the
+same window and order, regardless of amplitude, marking both poles. This is a
+provisional proximity warning: even independent sources can be flagged. No pole
+is removed; unflagged poles are not proof of distinct sources. See [local stationarity and identifiability](https://research.sproa.jp/academic/local-stationarity.html).
 Long-term spacing/independent appearance, calibrated multi-site observations or
 other independent evidence are needed for physical identification.
+
+A second Claude review found the previous 2:1 amplitude-ratio rule missed
+similarly strong split poles. Comparing stationary two-tone fits against a
+single drifting-tone fit is a research question only, not a deployed feature.

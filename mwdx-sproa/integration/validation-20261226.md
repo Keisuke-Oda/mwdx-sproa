@@ -66,3 +66,27 @@ chirp and distance/amplitude/order checks. CSV retains all fitted poles and
 includes the flag in precision mode only. Still pending: real browser interaction,
 VPS concurrent-load checks, SVD sharing, and direct real-IQ evaluation of the
 warning including false positives/negatives. No production deployment.
+
+
+## Second independent review (2026-12-26 12:37 JST)
+Claude reported the previous 30 mHz / 2:1 residue amplitude rule flagged 0% of
+extra components for one source drifting 5 mHz/min, 81% for 10 mHz/min, and
+55% for one fading source with 5 mHz spread. In the 594 kHz comparison 68/123
+suspected split poles were flagged (reported by Claude, not a new local trial).
+Updated rule flags both distinct poles separated by <=40 mHz within the same
+window and model order, irrespective of amplitude, including equal offsets.
+A genuine 31 mHz pair may therefore be flagged; a warning is not a rejection.
+Tests cover equal strengths, boundaries, same-frequency poles, order isolation,
+and a deterministic 5 mHz/min chirp (including per-order fitted poles).
+Research-only: compare residuals for a single drifting tone and two stationary
+tones. Claude reported correct distinction in two synthetic sets of 30 trials
+each, but 10–40% false two-source decisions for fading. No validated physical
+source classifier; no public implementation pending real-IQ evaluation.
+Production deployment remains deferred until after the 2026-12-27 morning
+observation and completion of deployment checks.
+
+Local revision checks: 8/8 unit tests passed; the independent 31 mHz pair
+remains resolved and both poles are flagged. Reference demo IQ legacy output
+matched in all six windows (60 s, 15 s step, order series); precision returned
+357 poles in five windows, six flagged. Patch dry-run and JS/Python syntax
+checks passed. These checks are not real-IQ warning validation.

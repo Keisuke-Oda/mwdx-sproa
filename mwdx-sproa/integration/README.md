@@ -35,12 +35,15 @@ Before deployment: verify bilingual UI + CSV export in a real browser, stage bac
 remote capture/reanalysis (no live receiver use until approved), test CPU and concurrent
 limits, compare original 3 s/30 s outputs, test DC on/off with actual zero-frequency tones,
 run Claude independent cross-check, back up and verify rollback.
-Do not update VPS during 17:00–18:00 JST 2026-12-26; preferred after the next morning run.
+Do not deploy to the production VPS before the 2026-12-27 morning observation finishes.
 
 Independent numerical review passed (see validation summary). The revised
 display uses stable estimated components, not station candidates. Possible
-splitting is annotated in precision mode only (30 mHz, midpoint residue ratio
-<=0.5, same order/window); the warning is in the numeric table, frequency plot
+splitting is annotated in precision mode only (both poles within 40 mHz in the
+same order/window, regardless of residue amplitude); the warning is in the numeric table, frequency plot
 and CSV. No estimate is discarded. The thresholds are provisional, and a
 missing warning cannot demonstrate source independence. Production remains
 pending browser and load validation and the 2026-12-27 morning observation.
+
+The single-drifting-tone vs two-stationary-tone residual comparison is a research
+proposal only; validate on actual 630/594 kHz IQ before considering integration.
