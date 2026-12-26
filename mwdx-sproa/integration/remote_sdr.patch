@@ -1,0 +1,90 @@
+--- remote_sdr.py
++++ remote_sdr.py
+@@ -16,7 +16,8 @@
+ from pathlib import Path
+ from urllib.parse import quote, urlsplit
+ 
+-from analysis import GUARD_SECONDS, MIN_ANALYSIS_STEP, REMOTE_ANALYSIS_WINDOWS, analyze
++from analysis import GUARD_SECONDS, MIN_ANALYSIS_STEP, REMOTE_ANALYSIS_WINDOWS, PRECISION_WINDOWS, analysis_guard, analyze
++from precision import choose_rows
+ from remote_recordings import capture_file, open_recording
+ from websockets.exceptions import WebSocketException
+ from websockets.sync.client import connect
+@@ -76,7 +77,7 @@
+         if any(not math.isclose(value * 1000, round(value * 1000), abs_tol=1e-6)
+                for value in (target, center)):
+             raise ValueError
+-        duration = number(query, "duration", int, 15, maximum - 2 * GUARD_SECONDS)
++        duration = number(query, "duration", int, 15, maximum - 2 * analysis_guard(query))
+         low = number(query, "low", int, -5000, 4999)
+         high = number(query, "high", int, -4999, 5000)
+         gain = number(query, "gain", int, 0, 100)
+@@ -266,8 +267,22 @@
+         target = number(query, "target", float, 100, 3000)
+         window = number(query, "window", int, min(REMOTE_ANALYSIS_WINDOWS), max(REMOTE_ANALYSIS_WINDOWS))
+         step = number(query, "step", int, MIN_ANALYSIS_STEP, 300)
+-        order = number(query, "order", int, 1, 8)
++        mode = query.get("analysis_mode", ["legacy"])[0]
++        dc = query.get("dc_remove", ["off"])[0]
++        manual_text = query.get("pencil_rows", [""])[0]
++        if mode not in ("legacy","precision") or dc not in ("off","on"):
++            raise ValueError
++        precise = mode == "precision"
++        order = number(query, "order", int, 1, 12 if precise else 8)
+         series = query.get("series", ["single"])[0]
++        if precise:
++            if window not in PRECISION_WINDOWS or step < 15:
++                raise ValueError
++            choose_rows(window*5, 12 if series == "pc" else order, int(manual_text) if manual_text else None)
++            if ((duration-window)//step+1)*(12 if series=="pc" else 1) > 1800:
++                raise ValueError
++        elif manual_text or dc != "off":
++            raise ValueError
+         if window not in REMOTE_ANALYSIS_WINDOWS or duration < window or series not in ("single", "pc"):
+             raise ValueError
+     except (KeyError, IndexError, ValueError, OverflowError):
+@@ -275,14 +290,15 @@
+     shift = (target - center) * 1000
+     if not low <= shift - 5 or not high >= shift + 5:
+         raise ValueError("対象周波数の±5 Hzが、取得済みIQの通過帯域に収まるように指定してください。")
+-    return target, window, step, order, series
++    return target, window, step, order, series, mode, manual_text, dc
+ 
+ 
+ def analyze_iq(wav, metadata, parameters, check_cancelled):
+-    target, window, step, order, series = parameters
++    target, window, step, order, series, mode, manual_text, dc = parameters
+     query = {key: [str(value)] for key, value in dict(
+         center=metadata["center_khz"], target=target, window=window, step=step, order=order,
+         clock=metadata["clock"], start=metadata["start_utc"], order_series=series,
++        analysis_mode=mode, pencil_rows=manual_text, dc_remove=dc,
+     ).items()}
+     report = analyze(
+         wav, os.fstat(wav.fileno()).st_size, query, remote=True,
+@@ -311,7 +327,7 @@
+         try:
+             with receiver_connection(receiver, check_cancelled) as stream:
+                 start, overflow = yield from record_iq(
+-                    stream, receiver, center, duration + 2 * GUARD_SECONDS, low, high, gain, wav,
++                    stream, receiver, center, duration + 2 * analysis_guard(query), low, high, gain, wav,
+                     identity=identity, password=password, check_cancelled=check_cancelled,
+                 )
+         except (OSError, WebSocketException, ValueError, EOFError):
+@@ -321,7 +337,7 @@
+         stamp = datetime.fromisoformat(start).strftime("%Y%m%dT%H%M%SZ")
+         metadata = save(dict(
+             receiver_id=receiver_id, receiver_type=receiver["kind"], receiver_label=receiver["label"],
+-            duration_s=duration + 2 * GUARD_SECONDS, center_khz=center, start_utc=start,
++            duration_s=duration + 2 * analysis_guard(query), center_khz=center, start_utc=start,
+             clock=clock if clock in CLOCKS else "未指定", agc="OFF", manual_gain=gain,
+             low_cut_hz=low, high_cut_hz=high, utc_source="VPS packet arrival",
+             adc_overflow_packets=overflow, filename=f"{stamp}_{round(center * 1000):06d}_iq.wav",
+@@ -338,7 +354,7 @@
+     wav, metadata = open_recording(query.get("recording", [""])[0])
+     with wav, capture_slot():
+         parameters = analysis_settings(
+-            query, metadata["duration_s"] - 2 * GUARD_SECONDS, metadata["center_khz"],
++            query, metadata["duration_s"] - 2 * analysis_guard(query), metadata["center_khz"],
+             metadata["low_cut_hz"], metadata["high_cut_hz"],
+         )
+         yield {"stage": "analysis"}
