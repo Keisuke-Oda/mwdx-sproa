@@ -28,3 +28,40 @@ python -m examples.two_carriers --save-iq two-carriers.npz
 解析の計算手順は、印西の2地点観測で使用中のMatrix Pencil処理から切り出しました。偏差と相対留数の定義にはSPROA v0.1の仕様を反映しています。
 
 参考文献は [Hua and Sarkar, Matrix pencil method for estimating parameters of exponentially damped/undamped sinusoids in noise](https://doi.org/10.1109/29.56027) です。
+
+
+## Experimental branch: precision pencil / 精密解析（試験版）
+
+The default call to `matrix_pencil(...)` still uses 64 rows and rejects an invalid pole.
+既定の呼び出しは従来どおり。精密モードは明示的に選択します。
+
+```python
+from precision import fit_precision
+result = fit_precision(iq, fs=5, order=7)
+result = fit_precision(iq, fs=5, order=12, rows=100)
+```
+
+`iq` must already be band-limited, DC-corrected only if justified, and sampled at the
+specified rate. With `rows=None`, the precision helper picks floor(N/3), subject to
+resource bounds (400 rows, 500,000 Hankel elements). Invalid-radius poles may be
+excluded before the residue fit; numerical rank failures still reject the fit.
+For long windows, `narrow_5hz` provides an optional 100→5 Sa/s FIR conversion with
+adequate surrounding samples to preserve ±2 Hz.
+
+The experimental consensus helper uses orders 6–12 as the denominator, counts each
+order once and requires a 5 mHz full cluster diameter and at least 50% support.
+`stable_candidates` adds a noise-density-derived amplitude screen;
+`adjacent_candidates` adds neighboring-window consistency. These are hypotheses,
+not station identifications; retain all fitted poles and use timestamps to check gaps.
+DC subtraction is optional because a genuine carrier at receiver DC can be removed.
+
+Reproduce the synthetic benchmark (SciPy required):
+```sh
+python -m pip install numpy scipy
+OPENBLAS_NUM_THREADS=1 python -m tests.precision_benchmark
+python -m unittest discover -s tests
+```
+
+See [validation summary](integration/validation-20261226.md) and
+[server integration notes](integration/README.md). Production deployment is not
+part of this branch and requires independent review and regression approval.
