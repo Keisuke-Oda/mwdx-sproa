@@ -1,0 +1,232 @@
+--- iq.js
++++ iq.js
+@@ -110,7 +110,7 @@
+ }
+ 
+ function updateAvailability() {
+-  const window = Number(form.elements.window.value);
++  const window = Number(form.elements.window.value) + (isPrecision(form) ? 24 : 0);
+   run.disabled = !recording || !metadata || metadata.duration_s < window || metadata.duration_s > 4500;
+   if (metadata && metadata.duration_s < window) {
+     status.textContent = `録音は ${metadata.duration_s.toFixed(3)} 秒です。${window} 秒窓を確保できません。 / The recording is ${metadata.duration_s.toFixed(3)} s, shorter than the ${window} s window.`;
+@@ -182,6 +182,27 @@
+   }
+ });
+ 
++function isPrecision(f) {
++  return f.elements.analysis_mode.value === "precision";
++}
++function setPrecisionFields(f, resetWindow = false) {
++  const precise = isPrecision(f);
++  const series = f.elements.order_series ?? f.elements.series;
++  series.options[1].textContent = precise ? "1–12" : "1・2・3・4・5・6・7";
++  f.elements.order.max = precise ? "12" : "8";
++  if (Number(f.elements.order.value) > Number(f.elements.order.max)) f.elements.order.value = f.elements.order.max;
++  for (const option of f.elements.window.options) option.disabled = precise && Number(option.value) < 30;
++  if (precise && (resetWindow || Number(f.elements.window.value) < 30)) f.elements.window.value = "60";
++  if (precise && resetWindow) f.elements.step.value = "30";
++  for (const label of f.querySelectorAll("[data-precision]")) {
++    label.hidden = !precise;
++    for (const field of label.querySelectorAll("input,select")) field.disabled = !precise;
++  }
++  if (!precise) {
++    f.elements.pencil_rows.value = "";
++    f.elements.dc_remove.value = "off";
++  }
++}
+ function updateUploadOrder() {
+   const multiple = form.elements.order_series.value === "pc";
+   get("upload-order-field").hidden = multiple;
+@@ -190,6 +211,12 @@
+ 
+ form.elements.order_series.addEventListener("change", updateUploadOrder);
+ updateUploadOrder();
++form.elements.analysis_mode.addEventListener("change", () => {
++  setPrecisionFields(form,true);
++  updateUploadStep();
++  updateUploadOrder();
++  updateAvailability();
++});
+ 
+ form.addEventListener("invalid", (event) => {
+   const field = event.target;
+@@ -213,6 +240,10 @@
+   if (query.step === "custom") query.step = query.custom_step;
+   delete query.custom_step;
+   if (query.order_series === "pc") query.order = "1";
++  if (query.analysis_mode === "precision" && Number(query.step) < 15) {
++    status.textContent = "精密解析のステップは15秒以上です。 / Precision requires a step of at least 15 s.";
++    return;
++  }
+   query.start = query.start.trim();
+   if (query.start && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(query.start)) {
+     status.textContent = "収録開始時刻はYYYY-MM-DDTHH:MM:SSZ形式で指定してください。 / Enter the recording start as YYYY-MM-DDTHH:MM:SSZ.";
+@@ -243,8 +274,8 @@
+   {field: "rssi_band_dbfs", color: "#12746a"},
+   {field: "noise_band_dbfs", color: "#aa5517"},
+ ];
+-const orderSymbols = ["●", "■", "▲", "◆", "×", "▼", "＋", "○"];
+-const orderColors = ["#167b69","#4275b8","#b77a38","#9266ad","#c44e52","#249eac","#626b78","#80502e"];
++const orderSymbols = ["●", "■", "▲", "◆", "×", "▼", "＋", "○", "□", "△", "◇", "▽"];
++const orderColors = ["#167b69","#4275b8","#b77a38","#9266ad","#c44e52","#249eac","#626b78","#80502e","#a14782","#286d40","#4b4bb5","#a89915"];
+ const residualUnit = get("residual-unit");
+ const residualDb = v => Number.isFinite(v) && v >= 0 ? (v === 0 ? -Infinity : 20 * Math.log10(v)) : null;
+ const residualPlotValue = v => residualUnit.value === "db" ? residualDb(v) : v;
+@@ -258,7 +289,8 @@
+ let tableOrderKey = "";
+ 
+ function polesFor(row, order) {
+-  return row.poles.filter((pole) => (pole.model_order ?? report.settings.order) === order);
++  return row.poles.filter((pole) => (pole.model_order ?? report.settings.order) === order &&
++    (get("candidate-view").value !== "stable" || (pole.candidate_support >= 0.5 && pole.candidate_continuity)));
+ }
+ 
+ function residualFor(row, order) {
+@@ -268,6 +300,8 @@
+ 
+ function renderResults() {
+   const settings = report.settings;
++  get("candidate-view").value = "all";
++  get("candidate-view-field").hidden = settings.mode !== "precision" || !settings.orders?.includes(",");
+   availableOrders = settings.orders?.split(",").map(Number) ?? [settings.order];
+   const previous = orderView.value;
+   orderView.replaceChildren(...availableOrders.map((order) => new Option(`次数 ${order} / Order ${order}`, order)));
+@@ -335,6 +369,7 @@
+   const count = chartPanels.reduce((sum, panel) => sum + panel.poles.length, 0);
+   const settings = report.settings;
+   get("summary").textContent = `${settings.target_khz} kHz ／ 推定極あり ${estimated} / ${report.rows.length} 窓 ／ 表示 ${count} 極 ／ 偏差は未校正 / ${settings.target_khz} kHz / ${estimated} of ${report.rows.length} windows with estimates / ${count} poles displayed / uncalibrated offsets`;
++  if (settings.mode === "precision") get("summary").textContent += ` ／ 試験版 / Experimental: ${settings.analysis_rate_hz} Sa/s, L=${settings.pencil_rows}, DC=${settings.dc_remove}`;
+   if (remote) {
+     get("summary").textContent += ` ／ ${settings.receiver_type} ／ ${settings.duration_s} 秒 ／ AGC OFF / ${settings.receiver_type} / ${settings.duration_s} s / AGC off`;
+     if (settings.adc_overflow_packets) {
+@@ -375,7 +410,7 @@
+     for (const order of selected) {
+       const poles = polesFor(window, order);
+       const fit = residualFor(window, order);
+-      const status = poles.length ? "推定済み / Estimated" : fit == null ? "推定不可 / Estimate unavailable" : "帯域内に推定極なし / No estimated poles in band";
++      const status = poles.length ? "推定済み / Estimated" : get("candidate-view").value === "stable" && window.poles.some(p => (p.model_order ?? report.settings.order) === order) ? "表示条件外 / Filtered" : fit == null ? "推定不可 / Estimate unavailable" : "帯域内に推定極なし / No estimated poles in band";
+       for (const pole of poles.length ? poles : [null]) {
+         const row = body.insertRow();
+         const values = [
+@@ -456,11 +491,14 @@
+ 
+   switch (order) {
+     case 2:
++    case 9:
+       ctx.rect(cx - r, cy - r, 2 * r, 2 * r);
+       break;
+     case 3:
+-    case 6: {
+-      const direction = order === 3 ? 1 : -1;
++    case 6:
++    case 10:
++    case 12: {
++      const direction = [3,10].includes(order) ? 1 : -1;
+       ctx.moveTo(cx, cy - direction * r);
+       ctx.lineTo(cx + r, cy + direction * r);
+       ctx.lineTo(cx - r, cy + direction * r);
+@@ -468,6 +506,7 @@
+       break;
+     }
+     case 4:
++    case 11:
+       ctx.moveTo(cx, cy - r);
+       ctx.lineTo(cx + r, cy);
+       ctx.lineTo(cx, cy + r);
+@@ -491,7 +530,7 @@
+       break;
+   }
+ 
+-  if ([5, 7, 8].includes(order)) {
++  if ([5, 7, 8, 9, 10, 11, 12].includes(order)) {
+     ctx.lineWidth = 1.5;
+     ctx.stroke();
+     ctx.lineWidth = 1;
+@@ -580,6 +619,7 @@
+ 
+ residualUnit.addEventListener("change", draw);
+ orderView.addEventListener("change", renderOrderView);
++get("candidate-view").addEventListener("change", () => { renderOrderView(); renderPoleTable(); });
+ offsetView.addEventListener("change", draw);
+ levelBand.addEventListener("change", draw);
+ window.addEventListener("resize", draw);
+@@ -595,6 +635,7 @@
+     ["offset_mhz", "carrier_rssi_dbfs", "sigma_s_inv", "z_real", "z_imag", "residue_real",
+      "residue_imag", "residue_abs", "ga", "phase_deg"];
+   if (!levelsOnly && (report.settings.receiver_type || availableOrders.length > 1)) poleFields.push("model_order", "fit_residual");
++  if (!levelsOnly && report.settings.mode === "precision") poleFields.push("candidate_support", "candidate_continuity");
+   const residualHeaders = availableOrders.map((order) => `fit_residual_order_${order}`);
+   const csv = [["window", "center_s", "center_utc", "relative_residual", "status", ...poleFields,
+     ...levelHeaders, ...residualHeaders, "relative_residual_db", ...residualHeaders.map(h => h + "_db"), ...settings]];
+@@ -668,8 +709,9 @@
+     const {receivers, capture_max_seconds: maximum} = await response.json();
+     if (Number.isInteger(maximum) && maximum >= 15 && maximum <= 600) {
+       const duration = remoteForm.elements.duration;
+-      duration.max = String(maximum);
+-      if (Number(duration.value) > maximum) duration.value = String(maximum);
++      captureLimit = maximum;
++      duration.max = String(maximum - (isPrecision(remoteForm) ? 24 : 4));
++      if (Number(duration.value) > Number(duration.max)) duration.value = duration.max;
+     }
+     receiverCatalog = receivers;
+     receiverSelect.replaceChildren(new Option("受信機を選択 / Select receiver", ""));
+@@ -727,6 +769,7 @@
+   pc125: {target: 558, center: 558, low: -1500, high: 1500, window: 30, step: 60, series: "pc"},
+ };
+ let previousTarget = 594;
++let captureLimit = 600;
+ function showOrderField() {
+   get("remote-order-field").hidden = remoteForm.elements.series.value !== "single";
+ }
+@@ -735,9 +778,17 @@
+   const preset = presets[event.target.value];
+   for (const [key, value] of Object.entries(preset)) remoteForm.elements[key].value = value;
+   previousTarget = preset.target;
++  remoteForm.elements.analysis_mode.value = "legacy";
++  setPrecisionFields(remoteForm);
++  remoteForm.elements.duration.max = String(captureLimit-4);
+   showOrderField();
+ });
+ remoteForm.elements.series.addEventListener("change", showOrderField);
++remoteForm.elements.analysis_mode.addEventListener("change", () => {
++  setPrecisionFields(remoteForm,true);
++  remoteForm.elements.duration.max = String(captureLimit - (isPrecision(remoteForm) ? 24 : 4));
++  showOrderField();
++});
+ remoteForm.elements.target.addEventListener("change", (event) => {
+   const target = event.target.valueAsNumber;
+   const center = remoteForm.elements.center;
+@@ -855,12 +906,13 @@
+   for (const field of remoteForm.elements) {
+     if (field !== remoteCancel) field.disabled = Boolean(job);
+   }
++  if (!job) setPrecisionFields(remoteForm);
+   setAnalysisBusy(Boolean(job));
+ }
+ 
+ const savedCaptureKey = "mwdx-iq:remote-capture";
+ const captureFields = ["receiver", "target", "center", "duration", "low", "high",
+-                       "window", "step", "series", "order", "gain"];
++                       "window", "step", "series", "order", "gain", "analysis_mode", "pencil_rows", "dc_remove"];
+ 
+ function saveCapture(job) {
+   try {
+@@ -1036,8 +1088,9 @@
+ remoteReanalyze.addEventListener("click", () => {
+   if (analysisInProgress || !remoteRecording) return;
+   const query = new URLSearchParams({recording: remoteRecording.id});
+-  for (const name of ["target", "window", "step", "series", "order"]) {
++  for (const name of ["target", "window", "step", "series", "order", "analysis_mode", "pencil_rows", "dc_remove"]) {
+     const field = remoteForm.elements[name];
++    if (field.disabled) continue;
+     if (!field.reportValidity()) return;
+     query.set(name, field.value);
+   }
+@@ -1052,6 +1105,7 @@
+     }
+   }
+   previousTarget = remoteForm.elements.target.valueAsNumber;
++  setPrecisionFields(remoteForm);
+   showOrderField();
+   selectMode(true);
+   runBackgroundCapture(savedCapture);

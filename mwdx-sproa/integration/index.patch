@@ -1,0 +1,52 @@
+--- index.html
++++ index.html
+@@ -101,9 +101,12 @@
+               <label>設定プリセット<span class="mwdx-en" lang="en">Preset</span><select id="remote-profile"><option value="site">サイト標準 / Site defaults</option><option value="pc193">PC193 印西2拠点 / PC-193 Inzai two-site preset</option><option value="pc125">PC125 558 kHz</option></select></label>
+               <label>対象周波数（kHz）<span class="mwdx-en" lang="en">Target frequency (kHz)</span><input name="target" type="number" min="100" max="3000" step="0.001" value="594" required></label>
+               <label>IQ中心（kHz）<span class="mwdx-en" lang="en">IQ center frequency (kHz)</span><input name="center" type="number" min="100" max="3000" step="0.001" value="594" required></label>
+-              <label>取得時間（秒）<span class="mwdx-en" lang="en">Effective analysis duration (s; +4 s IQ capture)</span><input name="duration" type="number" min="15" max="596" step="1" value="60" required></label>
++              <label>取得時間（秒）<span class="mwdx-en" lang="en">Effective analysis duration (s; guards added)</span><input name="duration" type="number" min="15" max="596" step="1" value="60" required></label>
+               <label>下限（Hz、IQ中心基準）<span class="mwdx-en" lang="en">Lower bound (Hz relative to IQ center)</span><input name="low" type="number" min="-5000" max="4999" value="-1500" required></label>
+               <label>上限（Hz、IQ中心基準）<span class="mwdx-en" lang="en">Upper bound (Hz relative to IQ center)</span><input name="high" type="number" min="-4999" max="5000" value="1500" required></label>
++              <label>解析方式<span class="mwdx-en" lang="en">Analysis mode</span><select name="analysis_mode"><option value="legacy">従来互換 / Legacy</option><option value="precision">精密解析（試験版） / Precision (experimental)</option></select></label>
++              <label data-precision hidden>Pencil行数（空欄＝自動 N/3）<span class="mwdx-en" lang="en">Pencil rows (blank = auto N/3)</span><input name="pencil_rows" type="number" min="2" max="400" step="1" disabled></label>
++              <label data-precision hidden>DC除去（真のゼロ偏差成分も除去される可能性）<span class="mwdx-en" lang="en">DC removal (may remove a real zero-offset carrier)</span><select name="dc_remove" disabled><option value="off">無効 / Off</option><option value="on">有効 / On</option></select></label>
+               <label>窓長（秒）<span class="mwdx-en" lang="en">Window length (s)</span><select name="window"><option>1</option><option selected>3</option><option>5</option><option>10</option><option>15</option><option>30</option><option>45</option><option>60</option><option>120</option></select></label>
+               <label>ステップ（秒）<span class="mwdx-en" lang="en">Step (s)</span><input name="step" type="number" min="1" max="300" value="3" required></label>
+               <label>次数の指定<span class="mwdx-en" lang="en">Model-order mode</span><select name="series"><option value="single">単一次数 / Single order</option><option value="pc">1・2・3・4・5・6・7</option></select></label>
+@@ -111,7 +114,7 @@
+               <label>手動利得（AGC OFF）<span class="mwdx-en" lang="en">Manual gain (AGC off)</span><input name="gain" type="number" min="0" max="100" value="50" required></label>
+             </div>
+             <p>対象周波数の±2 Hzを解析します。取得時刻はVPSでのパケット受信時刻です。<span class="mwdx-en" lang="en">Analyze within ±2 Hz of the target frequency. Timestamps are based on packet arrival at the VPS.</span></p>
+-            <p>IQ: +2 s before and after analysis (guard intervals). / &#21069;&#24460;&#21508;2&#31186;&#12398;&#12460;&#12540;&#12489;&#21306;&#38291;&#12434;&#36861;&#21152;&#21454;&#37682;&#12290;</p>
++            <p>IQ: +2 s before/after in legacy mode, +12 s in precision mode (guard intervals). / 従来は前後各2秒、精密は前後各12秒を追加収録。</p>
+             <div class="controls">
+               <button type="submit" id="run-remote" disabled>IQを収録してSPROA解析<span class="mwdx-en" lang="en">Record IQ and run SPROA</span></button>
+               <button type="button" id="cancel-remote" disabled>中止<span class="mwdx-en" lang="en">Cancel</span></button>
+@@ -145,6 +148,9 @@
+               <label>対象局の公称周波数（kHz）<span class="mwdx-en" lang="en">Target station’s nominal frequency (kHz)</span><input name="target" type="number" min="100" max="3000" step="any" required></label>
+               <label>収録開始UTC<span class="mwdx-en" lang="en">Recording start (UTC)</span><input name="start" type="text" placeholder="2026-11-29T20:19:16Z" maxlength="32"></label>
+               <label>基準クロック<span class="mwdx-en" lang="en">Reference clock</span><select name="clock"><option value="未指定">未指定 / Unspecified</option><option value="Kiwi GPS同期">Kiwi GPS同期 / Kiwi GPS disciplined</option><option value="外部基準">外部基準 / External reference</option><option value="内部基準">内部基準 / Internal reference</option></select></label>
++              <label>解析方式<span class="mwdx-en" lang="en">Analysis mode</span><select name="analysis_mode"><option value="legacy">従来互換 / Legacy</option><option value="precision">精密解析（試験版） / Precision (experimental)</option></select></label>
++              <label data-precision hidden>Pencil行数（空欄＝自動 N/3）<span class="mwdx-en" lang="en">Pencil rows (blank = auto N/3)</span><input name="pencil_rows" type="number" min="2" max="400" step="1" disabled></label>
++              <label data-precision hidden>DC除去（真のゼロ偏差成分も除去される可能性）<span class="mwdx-en" lang="en">DC removal (may remove a real zero-offset carrier)</span><select name="dc_remove" disabled><option value="off">無効 / Off</option><option value="on">有効 / On</option></select></label>
+               <label>窓長（秒）<span class="mwdx-en" lang="en">Window length (s)</span><select name="window"><option>1</option><option>3</option><option>5</option><option>10</option><option>15</option><option selected>30</option><option>60</option><option>120</option></select></label>
+               <div>
+                 <label>ステップ（秒）<span class="mwdx-en" lang="en">Step (s)</span>
+@@ -178,6 +184,7 @@
+             <label id="order-view-field" hidden>表示する次数
+               <span class="mwdx-en" lang="en">Orders to display</span><select id="order-view"></select>
+             </label>
++            <label id="candidate-view-field" hidden>極の表示<span class="mwdx-en" lang="en">Pole display</span><select id="candidate-view"><option value="all">全極 / All poles</option><option value="stable">一致候補＋隣接窓 / Consistent candidates + adjacent window</option></select></label>
+             <label>偏差の縦軸
+               <span class="mwdx-en" lang="en">Offset y-axis</span><select id="offset-view">
+                 <option value="auto">自動 / Auto</option><option value="500">−500 ～ +500 mHz</option>
+@@ -222,7 +229,7 @@
+     </section>
+ 
+ </main>
+-<script src="iq.js?v=orders-db-20261218b" defer></script>
++<script src="iq.js?v=precision-review-20261226" defer></script>
+ <script src="/shared-footer.js" defer></script>
+ </body>
+ </html>

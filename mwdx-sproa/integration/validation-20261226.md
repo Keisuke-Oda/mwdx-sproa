@@ -39,3 +39,13 @@ error with its seeded noise example. No changes to observation jobs.
 The before/after real CSVs are private, not in GitHub. They include full fitted
 in-band candidates, support before temporal filtering and midpoint timestamps.
 Claude independent review, live UI/API testing, and production deployment remain pending.
+
+## Additional staging checks
+Original VPS analysis.py and original GitHub sproa.py compared to patched analysis.py
+and changed sproa.py on the VPS demo WAV: complete returned dictionaries equal for
+legacy mode at 3 s (48 windows), 30 s (4 windows), 60 s (3 windows), multi-order 1–7.
+Precision 60 s / 5 Sa/s / 100 rows / order 1–12: 3 windows returned; optional DC-on path
+executed successfully. Four core unit tests passed. Remote analysis-settings parsing
+was exercised with mocked capture dependencies (no live capture); HTML field checks
+and JavaScript syntax check passed. Browser interaction was not tested because the
+local Chromium executable was unavailable. No production restart or deployment.

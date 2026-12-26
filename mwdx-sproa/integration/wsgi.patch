@@ -1,0 +1,11 @@
+--- wsgi.py
++++ wsgi.py
+@@ -148,7 +148,7 @@
+         size = int(environ.get("CONTENT_LENGTH") or "0")
+         if not 0 < size <= 2048:
+             raise ValueError("収録条件の長さを確認してください。")
+-        query = parse_qs(read_exact(environ["wsgi.input"], size).decode(), max_num_fields=15)
++        query = parse_qs(read_exact(environ["wsgi.input"], size).decode(), max_num_fields=18)
+         if path in JOB_ROUTES:
+             job = token(query.get("job", [""])[0])
+             if path == "/api/remote-start":
